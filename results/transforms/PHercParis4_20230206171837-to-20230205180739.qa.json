@@ -1,0 +1,34 @@
+{
+ "sample": "PHercParis4",
+ "from_volume_id": "20230206171837",
+ "to_volume_id": "20230205180739",
+ "px_from_um": 7.91,
+ "px_to_um": 7.91,
+ "model": "affine",
+ "n_sites": 10,
+ "fit_rms_um": 4.195953730540544,
+ "loo_rms_um": 7.359608685513686,
+ "loo_max_um": 12.835302417552908,
+ "site_ncc_mean": 0.9564578175544739,
+ "ncc_lowres_naive": 0.04550614953041077,
+ "ncc_lowres_refined": 0.9551724195480347,
+ "scale": 0.9998777497897531,
+ "det_sign": 1,
+ "checker_section_ncc": {
+  "before": -0.004,
+  "after": 0.961
+ },
+ "segments_overlapping": 7,
+ "segments_total": 11,
+ "mesh_cm2_inside": 277.48959916702853,
+ "render_check_ncc": [
+  0.9454476833343506,
+  0.9702398180961609,
+  0.9585822224617004,
+  0.9359506368637085,
+  0.9611653685569763,
+  0.9260944128036499,
+  0.9591391682624817
+ ],
+ "ground_truth": null
+}

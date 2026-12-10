@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vesuvius-volume-align"
+version = "0.1.0"
+description = "Blind registration of multi-scan Vesuvius Challenge OME-Zarr volumes, official volume_transforms output and tifxyz mesh transfer"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "pillow>=9", "tifffile>=2023.1"]
+
+[project.optional-dependencies]
+compressed = ["numcodecs>=0.12"]
+test = ["pytest>=7"]
+
+[project.scripts]
+vesuvius-align = "valign.cli:align_main"
+
+[tool.setuptools.packages.find]
+include = ["valign*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

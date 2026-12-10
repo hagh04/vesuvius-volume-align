@@ -1,0 +1,34 @@
+{
+ "sample": "PHerc0009B",
+ "from_volume_id": "20260319104112",
+ "to_volume_id": "20250521125136",
+ "px_from_um": 2.401,
+ "px_to_um": 8.64,
+ "model": "affine",
+ "n_sites": 10,
+ "fit_rms_um": 4.9013448134890485,
+ "loo_rms_um": 8.542442721083276,
+ "loo_max_um": 15.59019052221993,
+ "site_ncc_mean": 0.9355269789695739,
+ "ncc_lowres_naive": 0.3491858243942261,
+ "ncc_lowres_refined": 0.9727609157562256,
+ "scale": 0.27789289147540885,
+ "det_sign": 1,
+ "checker_section_ncc": {
+  "before": 0.12274334579706192,
+  "after": 0.9344633221626282,
+  "zoom_after": 0.8621841669082642
+ },
+ "segments_overlapping": 18,
+ "segments_total": 19,
+ "mesh_cm2_inside": 336.398202436847,
+ "render_check_ncc": [
+  0.8296798467636108,
+  0.8767632246017456,
+  0.9246680736541748,
+  0.8142273426055908,
+  0.7739948630332947,
+  0.8442741632461548
+ ],
+ "ground_truth": null
+}

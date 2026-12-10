@@ -1,0 +1,47 @@
+{
+ "sample": "PHerc0841",
+ "from_volume_id": "20260319124803",
+ "to_volume_id": "20250821151531",
+ "px_from_um": 2.403,
+ "px_to_um": 9.366,
+ "model": "affine",
+ "n_sites": 10,
+ "fit_rms_um": 8.972556371582254,
+ "loo_rms_um": 15.545560375721488,
+ "loo_max_um": 29.203992418078325,
+ "site_ncc_mean": 0.9276368021965027,
+ "ncc_lowres_naive": 0.10611552745103836,
+ "ncc_lowres_refined": 0.9612744450569153,
+ "scale": 0.2564939347878137,
+ "det_sign": 1,
+ "checker_section_ncc": {
+  "before": 0.0,
+  "after": 0.9279640316963196,
+  "zoom_after": 0.9043556451797485
+ },
+ "segments_overlapping": 3,
+ "segments_total": 3,
+ "mesh_cm2_inside": 37.664045103428975,
+ "render_check_ncc": [
+  0.9454060792922974,
+  0.9503829479217529,
+  0.960932195186615
+ ],
+ "ground_truth": {
+  "reference": "volume_transforms_rev2",
+  "refined": {
+   "rms_vox": 0.9896584701139212,
+   "max_vox": 2.2772413366072297,
+   "median_vox": 0.7421902165777736,
+   "rms_um": 9.269141231086985,
+   "max_um": 21.328642358663313,
+   "median_um": 6.951353568467428,
+   "in_moving_vox_rms": 3.8573205289583794
+  },
+  "official_revisions_disagree_um": {
+   "volume_transforms_rev2 vs file_r1": 13.137911056493492,
+   "volume_transforms_rev2 vs file_r2": 0.0,
+   "file_r1 vs file_r2": 13.137911056493492
+  }
+ }
+}

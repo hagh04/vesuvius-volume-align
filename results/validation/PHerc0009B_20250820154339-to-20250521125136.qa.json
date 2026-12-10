@@ -1,0 +1,43 @@
+{
+ "sample": "PHerc0009B",
+ "from_volume_id": "20250820154339",
+ "to_volume_id": "20250521125136",
+ "px_from_um": 2.401,
+ "px_to_um": 8.64,
+ "model": "affine",
+ "n_sites": 10,
+ "fit_rms_um": 5.018869149955239,
+ "loo_rms_um": 8.786743093173854,
+ "loo_max_um": 15.714484318103073,
+ "site_ncc_mean": 0.9196652829647064,
+ "ncc_lowres_naive": 0.3362843096256256,
+ "ncc_lowres_refined": 0.9699195027351379,
+ "scale": 0.2778828587404043,
+ "det_sign": 1,
+ "checker_section_ncc": {
+  "before": 0.0937141627073288,
+  "after": 0.9329369068145752,
+  "zoom_after": 0.8592930436134338
+ },
+ "segments_overlapping": null,
+ "segments_total": null,
+ "mesh_cm2_inside": null,
+ "render_check_ncc": [],
+ "ground_truth": {
+  "reference": "volume_transforms_rev2",
+  "refined": {
+   "rms_vox": 0.41025615488197564,
+   "max_vox": 0.6534623533561997,
+   "median_vox": 0.393089604958255,
+   "rms_um": 3.5446131781802697,
+   "max_um": 5.645914732997566,
+   "median_um": 3.3962941868393237,
+   "in_moving_vox_rms": 1.4763070296460932
+  },
+  "official_revisions_disagree_um": {
+   "volume_transforms_rev2 vs file_r1_inverted": 16.561599220246038,
+   "volume_transforms_rev2 vs file_r2_inverted": 1.2237691653713693e-11,
+   "file_r1_inverted vs file_r2_inverted": 16.561599220243973
+  }
+ }
+}

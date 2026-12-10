@@ -1,0 +1,27 @@
+{
+ "sample": "PHerc0846A",
+ "from_volume_id": "20260319102732",
+ "to_volume_id": "20250728152254",
+ "px_from_um": 2.403,
+ "px_to_um": 9.362,
+ "model": "affine",
+ "n_sites": 10,
+ "fit_rms_um": 3.795461452926374,
+ "loo_rms_um": 6.402245581075374,
+ "loo_max_um": 9.347359284398657,
+ "site_ncc_mean": 0.9473121106624603,
+ "ncc_lowres_naive": 0.05544965714216232,
+ "ncc_lowres_refined": 0.8491030335426331,
+ "scale": 0.25656267503524033,
+ "det_sign": 1,
+ "checker_section_ncc": {
+  "before": 0.0,
+  "after": 0.9458373188972473,
+  "zoom_after": 0.9070430397987366
+ },
+ "segments_overlapping": 0,
+ "segments_total": 0,
+ "mesh_cm2_inside": 0.0,
+ "render_check_ncc": [],
+ "ground_truth": null
+}

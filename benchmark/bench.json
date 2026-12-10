@@ -1,0 +1,9 @@
+[
+ {"name": "GT1_PHerc0841_9.366_to_2.403", "sample": "PHerc0841", "moving": "20260319124803", "fixed": "20250821151531", "gt": true},
+ {"name": "GT2_PHerc0009B_8.64_to_2.401", "sample": "PHerc0009B", "moving": "20250820154339", "fixed": "20250521125136", "gt": true, "segments": false},
+ {"name": "NEW_PHerc0846A_9.362_to_2.403", "sample": "PHerc0846A", "moving": "20260319102732", "fixed": "20250728152254"},
+ {"name": "NEW_PHerc1451_8.64_to_2.399", "sample": "PHerc1451", "moving": "20260319101107", "fixed": "20250521151225"},
+ {"name": "NEW_PHerc0009B_2.401_Mar2026_to_8.64", "sample": "PHerc0009B", "moving": "20260319104112", "fixed": "20250521125136"},
+ {"name": "NEW_PHercParis4_45.5um_110keV_to_45.5um_74keV", "sample": "PHercParis4", "moving": "20260310173927", "fixed": "20260310170716"},
+ {"name": "NEW_PHercParis4_7.91um_20230206_to_7.91um_20230205", "sample": "PHercParis4", "moving": "20230206171837", "fixed": "20230205180739"}
+]
