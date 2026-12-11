@@ -37,8 +37,9 @@ example an older 8.6–9.4 µm scan and a newer 2.4 µm scan. Its outputs:
 "Blind" means the tool reads only image data. It uses no stored matrix, no stage metadata and no hand-placed points.
 Where a published matrix exists, it is used only **after** the fit, to score it.
 
-The tool runs on a laptop CPU. It streams OME-Zarr chunks over HTTPS, writes nothing to disk but its outputs, and
-uses well under 1 GB of RAM.
+The tool runs on a laptop CPU. It streams OME-Zarr chunks over HTTPS (or reads them from a local directory), writes
+nothing to disk but its outputs, and peaks at about 1.3–1.7 GB of RAM (measured on an 8-core CPU-only Linux machine:
+PHerc0846A in 12 min, the PHerc0841 check in 6 min).
 
 ## Install
 
@@ -59,8 +60,9 @@ pip install .[test]           # + pytest
 # align, write the a->b transform
 vesuvius-align --vol-a PHerc0846A:20260319102732 --vol-b PHerc0846A:20250728152254 --out-transform 0846A.json
 
-# any two OME-Zarr volumes (pixel sizes in um)
+# any two OME-Zarr volumes (pixel sizes in um): URLs, s3://, file:// or local directories
 vesuvius-align --vol-a https://host/scanA.zarr --px-a 2.4 --vol-b https://host/scanB.zarr --px-b 9.36 --out-transform t.json
+vesuvius-align --vol-a /data/scanA.zarr --px-a 2.4 --vol-b /data/scanB.zarr --px-b 9.36 --out-transform t.json
 
 # also carry every existing tifxyz mesh into the new scan
 vesuvius-align --vol-a PHerc0009B:20260319104112 --vol-b PHerc0009B:20250521125136 --out-transform t.json --transfer-meshes
@@ -69,6 +71,11 @@ vesuvius-align --vol-a PHerc0009B:20260319104112 --vol-b PHerc0009B:202505211251
 vesuvius-align --vol-a PHerc0841:20260319124803 --vol-b PHerc0841:20250821151531 --check-only t.json
 ```
 
+- A local volume is the OME-Zarr directory (the one holding `.zattrs` and `0/`, `1/`, …); pointing at a single
+  level such as `scan.zarr/0` also works, using that level only. Windows paths, relative paths and trailing slashes
+  are fine.
+- A mistyped `SAMPLE:VOLUME_ID` prints the valid volume IDs for that sample (`python -m valign list SAMPLE` shows
+  them too) and exits with code 2.
 - Exit code **0** means aligned, or check passed. Exit code **2** means it failed cleanly, and no transform is written.
 - The output folder (`--out-dir`, by default next to the transform) holds:
   - `volume_transforms.json` (catalogue schema)
@@ -196,7 +203,7 @@ The validation pairs are in `results/validation/`:
 ## Tests
 
 ```
-pytest            # 19 tests, ~6 min on a laptop CPU
+pytest            # 27 tests, ~11 min on a laptop CPU
 ```
 
 - **Synthetic scroll phantoms:**
@@ -209,7 +216,8 @@ pytest            # 19 tests, ~6 min on a laptop CPU
 - A bent scroll rejected by the global-consistency rule.
 - Umeyama / affine / leave-one-out fits.
 - Mesh area and coverage.
-- CLI parsing.
+- CLI parsing, local OME-Zarr directories end to end (Windows/POSIX/file:// paths, single-level arrays) and the
+  friendly errors for mistyped IDs and missing paths.
 
 ## Limits
 
@@ -217,7 +225,21 @@ pytest            # 19 tests, ~6 min on a laptop CPU
   rather than writing a matrix that is wrong by about 150 µm. Piecewise, per-height-band transforms would be the next
   step, but they do not fit the catalogue's one-matrix schema.
 - The two scans must share real tissue. Pairs that do not are reported as FAILED and never forced.
-- The tool needs uint8 OME-Zarr v2, which is what the open-data bucket serves.
+- The tool needs uint8 OME-Zarr v2, which is what the open-data bucket serves. A zarr v3 store is reported as
+  such rather than failing obscurely.
+
+## Changelog
+
+- **0.1.1**
+  - Local OME-Zarr directories now work as `--vol-a/--vol-b`; before, only web addresses did. `file://` URLs,
+    `s3://` URLs, single-level arrays and OME-Zarr `multiscales` dataset paths are also handled.
+  - A mistyped sample or volume ID gives a one-line error listing the valid IDs instead of a Python traceback, and so
+    do a missing path, a missing `--px-a/--px-b` and a missing `--check-only` file.
+  - The RAM figure is corrected to the measured 1.3–1.7 GB peak. The old "under 1 GB" claim was wrong.
+  - New tests run the CLI end to end on local OME-Zarr directories and check the error messages.
+  - Thanks to **jamiejmann** for testing 0.1.0 on a CPU-only Linux machine, independently reproducing the PHerc0846A
+    and PHerc0841 numbers, and reporting both bugs.
+- **0.1.0**: first release.
 
 ## License
 

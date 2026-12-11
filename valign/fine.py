@@ -83,7 +83,7 @@ def refine_site(Fvol, Mvol, A, c_m, half_f=96, min_vox_um=7.5, log=print):
     a = (Fc - Fc[Fc > 0].mean()) * (Fc > 0) * W; b = (R - (R[R > 0].mean() if (R > 0).any() else 0)) * (R > 0) * W
     X = np.fft.rfftn(a) * np.conj(np.fft.rfftn(b))
     X /= np.abs(X) + 1e-6
-    cc = np.fft.irfftn(X, s=a.shape)
+    cc = np.fft.irfftn(X, s=a.shape, axes=tuple(range(a.ndim)))
     k = np.array(np.unravel_index(int(np.argmax(cc)), cc.shape))
     k = np.where(k > half_f, k - 2 * half_f, k).astype(float)       # fixed(x) ~ R(x - k)  -> d = +k
     del X, cc, a, b, W

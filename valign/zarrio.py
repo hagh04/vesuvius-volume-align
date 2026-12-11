@@ -1,4 +1,4 @@
-"""Streaming access to OME-Zarr v2 volumes over HTTPS (Vesuvius open data).
+"""Streaming access to OME-Zarr v2 volumes: over HTTPS (Vesuvius open data), s3:// (anonymous) or local paths.
 
 Only what alignment needs: per-level metadata, dense boxes, trilinear point sampling,
 and memory-light whole-volume low-resolution loading (slab by slab, block-averaged).
@@ -9,19 +9,51 @@ from __future__ import annotations
 import concurrent.futures as cf
 import gzip
 import json
+import os
 import time
+import urllib.parse
 import urllib.error
 import urllib.request
 from collections import OrderedDict
 
 import numpy as np
 
-USER_AGENT = "valign/0.1 (vesuvius volume alignment tool)"
+USER_AGENT = "valign/0.1.1 (vesuvius volume alignment tool)"
+
+
+def is_remote(loc: str) -> bool:
+    return str(loc).startswith(("http://", "https://", "s3://"))
+
+
+def s3_to_https(url: str) -> str:
+    """s3://bucket/key -> https://bucket.s3.amazonaws.com/key (anonymous public read)."""
+    if not url.startswith("s3://"):
+        return url
+    bucket, _, key = url[5:].partition("/")
+    return f"https://{bucket}.s3.amazonaws.com/{key}"
+
+
+def local_path(loc: str) -> str:
+    """Plain path or file:// URL -> filesystem path (works on Windows and POSIX)."""
+    loc = str(loc)
+    if loc.startswith("file://"):
+        p = urllib.parse.unquote(urllib.parse.urlparse(loc).path)
+        if os.name == "nt" and len(p) > 2 and p[0] == "/" and p[2] == ":":   # file:///C:/x -> C:/x
+            p = p[1:]
+        return p
+    return os.path.expanduser(loc)
+
+
+def join(loc: str, *parts: str) -> str:
+    """Join zarr keys onto a URL or a local path without breaking either."""
+    if is_remote(loc):
+        return "/".join([str(loc).rstrip("/")] + [p.strip("/") for p in parts])
+    return os.path.join(local_path(loc), *[p for part in parts for p in part.split("/") if p])
 
 
 def http_get(url: str, retries: int = 6, timeout: int = 120):
     """GET bytes; None on 403/404 (missing zarr chunk = fill value)."""
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    req = urllib.request.Request(s3_to_https(url), headers={"User-Agent": USER_AGENT})
     for t in range(retries):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -30,15 +62,26 @@ def http_get(url: str, retries: int = 6, timeout: int = 120):
             if e.code in (403, 404):
                 return None
             time.sleep(1.5 * (t + 1))
-        except Exception:
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
             time.sleep(1.5 * (t + 1))
     raise RuntimeError(f"GET failed after {retries} tries: {url}")
 
 
-def fetch_json(url: str):
-    b = http_get(url)
+def read_bytes(loc: str):
+    """Bytes of a URL or a local file; None when it does not exist (missing zarr chunk = fill value)."""
+    if is_remote(loc):
+        return http_get(loc)
+    p = local_path(loc)
+    if not os.path.isfile(p):
+        return None
+    with open(p, "rb") as f:
+        return f.read()
+
+
+def fetch_json(loc: str):
+    b = read_bytes(loc)
     if b is None:
-        raise FileNotFoundError(url)
+        raise FileNotFoundError(loc)
     if b[:2] == b"\x1f\x8b":
         b = gzip.decompress(b)
     return json.loads(b)
@@ -48,8 +91,8 @@ class Level:
     """One pyramid level of a zarr v2 array (uint8; compressor null or any numcodecs codec)."""
 
     def __init__(self, url: str, factor: int, cache_mb: float = 256, workers: int = 16, offset_mode: str = "mean"):
-        self.url = url.rstrip("/")
-        za = fetch_json(self.url + "/.zarray")
+        self.url = url if not is_remote(url) else url.rstrip("/")
+        za = fetch_json(join(self.url, ".zarray"))
         if za["dtype"] not in ("|u1", "uint8"):
             raise ValueError(f"only uint8 volumes are supported, got {za['dtype']}")
         self.codec = None
@@ -75,7 +118,7 @@ class Level:
         return (np.asarray(p, np.float64) - self.offset) / self.factor
 
     def _get(self, c):
-        b = http_get(f"{self.url}/{self.sep.join(map(str, c))}")
+        b = read_bytes(join(self.url, self.sep.join(map(str, c))))
         if b is None:
             return c, None
         self.bytes += len(b)
@@ -172,18 +215,45 @@ class Volume:
     """An OME-Zarr volume: list of levels with level-0 voxel size in um."""
 
     def __init__(self, root_url: str, px_um: float, cache_mb: float = 256, offset_mode: str = "mean", max_levels: int = 8):
-        self.root = root_url.rstrip("/")
+        self.root = str(root_url).rstrip("/\\") if is_remote(root_url) else os.path.normpath(local_path(root_url))
         self.px_um = float(px_um)
         self.offset_mode = offset_mode
         self.levels = []
-        for lv in range(max_levels):
-            try:
-                self.levels.append(Level(f"{self.root}/{lv}", 2 ** lv, cache_mb, offset_mode=offset_mode))
-            except FileNotFoundError:
-                break
+        if not is_remote(self.root) and not os.path.isdir(self.root):
+            raise FileNotFoundError(f"no such OME-Zarr directory: {self.root}")
+        if read_bytes(join(self.root, "zarr.json")) is not None and read_bytes(join(self.root, ".zarray")) is None \
+                and read_bytes(join(self.root, "0", ".zarray")) is None:
+            raise ValueError(f"{self.root} is a zarr v3 store; vesuvius-align reads zarr v2 / OME-Zarr 0.4 volumes")
+        if read_bytes(join(self.root, ".zarray")) is not None:
+            # a single array (e.g. ".../volume.zarr/0") rather than the multiscale group: use it as level 0 only
+            self.levels.append(Level(self.root, 1, cache_mb, offset_mode=offset_mode))
+        else:
+            for path, factor in self._datasets(max_levels):
+                try:
+                    self.levels.append(Level(join(self.root, path), factor, cache_mb, offset_mode=offset_mode))
+                except FileNotFoundError:
+                    break
         if not self.levels:
-            raise FileNotFoundError(self.root)
+            raise FileNotFoundError(f"no zarr arrays found under {self.root} (expected an OME-Zarr group with 0/.zarray, "
+                                    f"1/.zarray, ... or a single array with .zarray)")
         self.shape = self.levels[0].shape
+
+    def _datasets(self, max_levels):
+        """(path, level-0 voxels per level voxel) from OME-Zarr multiscales metadata, else 0, 1, 2, ... with 2**i."""
+        try:
+            ms = fetch_json(join(self.root, ".zattrs"))["multiscales"][0]
+            out = []
+            for d in ms["datasets"]:
+                sc = next((t["scale"] for t in d.get("coordinateTransformations", []) if t.get("type") == "scale"), None)
+                out.append((d["path"], sc))
+            if out and all(sc for _, sc in out):
+                s0 = out[0][1][-1]
+                return [(p, int(round(sc[-1] / s0))) for p, sc in out][:max_levels]
+            if out:
+                return [(p, 2 ** i) for i, (p, _) in enumerate(out)][:max_levels]
+        except (FileNotFoundError, KeyError, IndexError, TypeError, ValueError):
+            pass
+        return [(str(i), 2 ** i) for i in range(max_levels)]
 
     def level_for(self, voxel_um: float) -> int:
         """Finest level whose voxel size is <= voxel_um (or the coarsest available)."""
@@ -224,6 +294,6 @@ class Volume:
         off = np.array([L.offset + (f - 1) / 2.0 * L.factor + z0 * L.factor,
                         L.offset + (f - 1) / 2.0 * L.factor,
                         L.offset + (f - 1) / 2.0 * L.factor])
-        log(f"  lowres {self.root.split('/')[-1]}: level {lv} x{f} -> {out.shape} @ {self.px_um * fac:.1f} um "
+        log(f"  lowres {os.path.basename(self.root.rstrip('/'))}: level {lv} x{f} -> {out.shape} @ {self.px_um * fac:.1f} um "
             f"({L.bytes / 1e6:.0f} MB read, {time.time() - t:.0f} s)")
         return out, self.px_um * fac, fac, off

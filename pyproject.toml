@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vesuvius-volume-align"
-version = "0.1.0"
+version = "0.1.1"
 description = "Blind registration of multi-scan Vesuvius Challenge OME-Zarr volumes, official volume_transforms output and tifxyz mesh transfer"
 readme = "README.md"
 license = { text = "MIT" }

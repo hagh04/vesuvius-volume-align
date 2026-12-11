@@ -5,6 +5,7 @@ meshes come from the Vesuvius open-data catalogue) or as an OME-Zarr URL / local
 
   vesuvius-align --vol-a PHerc0846A:20260319102732 --vol-b PHerc0846A:20250728152254 --out-transform 0846A.json
   vesuvius-align --vol-a https://.../scanA.zarr --px-a 2.4 --vol-b https://.../scanB.zarr --px-b 9.36 --out-transform t.json
+  vesuvius-align --vol-a /data/scanA.zarr --px-a 2.4 --vol-b D:\\data\\scanB.zarr --px-b 9.36 --out-transform t.json
   vesuvius-align --vol-a PHerc0009B:20260319104112 --vol-b PHerc0009B:20250521125136 --out-transform t.json --transfer-meshes
   vesuvius-align --vol-a ... --vol-b ... --check-only t.json        # verify an existing transform, fit nothing
 
@@ -20,12 +21,38 @@ import os
 import sys
 
 
+import re
+
+_CAT_REF = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]*:[A-Za-z0-9_.-]+$")
+
+
+class SpecError(Exception):
+    """A user input problem: printed as one friendly line, exit code 2, no traceback."""
+
+
 def _is_catalogue_ref(spec):
-    if spec.startswith(("http://", "https://", "s3://")) or os.path.exists(spec):
+    """SAMPLE:VOLUME_ID (no slashes); anything else is a URL or a filesystem path."""
+    if spec.startswith(("http://", "https://", "s3://", "file://")) or os.path.exists(spec):
         return False
     if len(spec) > 2 and spec[1] == ":" and spec[2] in "\\/":       # Windows drive path
         return False
-    return ":" in spec
+    return bool(_CAT_REF.match(spec))
+
+
+def _catalogue_volume(cat, sample, vid):
+    import difflib
+    if sample not in cat.samples:
+        close = difflib.get_close_matches(sample, list(cat.samples), n=5, cutoff=0.5)
+        hint = f" Did you mean: {', '.join(close)}?" if close else ""
+        raise SpecError(f"unknown sample '{sample}' in the open-data catalogue.{hint} "
+                        f"(list a sample's volumes with: python -m valign list SAMPLE)")
+    vols = cat.samples[sample].get("volumes") or {}
+    if vid not in vols:
+        rows = [f"    {v}  {(vols[v].get('properties') or {}).get('pixel_size_um', '?')} um  {vols[v].get('long_id', '')}" for v in sorted(vols)]
+        close = difflib.get_close_matches(vid, list(vols), n=3, cutoff=0.6)
+        hint = f" Did you mean {' or '.join(close)}?" if close else ""
+        raise SpecError(f"unknown volume ID '{vid}' for {sample}.{hint} Valid volume IDs:\n" + "\n".join(rows))
+    return vols[vid]
 
 
 def _parse_vol(spec, px, cat_path, _cache={}):
@@ -36,10 +63,16 @@ def _parse_vol(spec, px, cat_path, _cache={}):
         if "cat" not in _cache:
             _cache["cat"] = Catalog(cat_path)
         cat = _cache["cat"]
+        _catalogue_volume(cat, sample, vid)
         return Volume(cat.volume_url(sample, vid), cat.px_um(sample, vid)), sample, vid, cat
     if px is None:
-        raise SystemExit(f"--px-a/--px-b (level-0 voxel size in um) is required for a URL/path volume: {spec}")
-    return Volume(spec, float(px)), None, os.path.basename(spec.rstrip("/")).split(".")[0], None
+        raise SpecError(f"--px-a/--px-b (level-0 voxel size in um) is required for a URL/path volume: {spec}")
+    try:
+        vol = Volume(spec, float(px))
+    except (FileNotFoundError, ValueError) as e:
+        raise SpecError(f"cannot open volume {spec}: {e}") from None
+    name = os.path.basename(str(spec).rstrip("/\\")).split(".")[0] or "volume"
+    return vol, None, name, None
 
 
 def load_transform(path):
@@ -69,8 +102,14 @@ def align_main(argv=None):
     a = ap.parse_args(argv)
     if not a.out_transform and not a.check_only:
         ap.error("give --out-transform (align) or --check-only TRANSFORM_JSON (verify)")
-    M, sa, ida, cat_a = _parse_vol(a.vol_a, a.px_a, a.catalog)
-    F, sb, idb, cat_b = _parse_vol(a.vol_b, a.px_b, a.catalog)
+    try:
+        M, sa, ida, cat_a = _parse_vol(a.vol_a, a.px_a, a.catalog)
+        F, sb, idb, cat_b = _parse_vol(a.vol_b, a.px_b, a.catalog)
+        if a.check_only and not os.path.isfile(a.check_only):
+            raise SpecError(f"transform file not found: {a.check_only}")
+    except SpecError as e:
+        print(f"vesuvius-align: error: {e}", file=sys.stderr)
+        return 2
     if a.transfer_meshes and not (cat_a and cat_b and sa == sb):
         ap.error("--transfer-meshes needs both volumes as SAMPLE:VOLUME_ID of the same sample")
     out_dir = a.out_dir or os.path.join(os.path.dirname(os.path.abspath(a.out_transform or a.check_only)), f"valign_{ida}_to_{idb}")
@@ -106,6 +145,11 @@ def main(argv=None):
     from .catalog import Catalog
     cat = Catalog(args.catalog)
     if args.cmd == "list":
+        if args.sample not in cat.samples:
+            import difflib
+            close = difflib.get_close_matches(args.sample, list(cat.samples), n=5, cutoff=0.5)
+            print(f"python -m valign: error: unknown sample '{args.sample}'" + (f". Did you mean: {', '.join(close)}?" if close else ""), file=sys.stderr)
+            return 2
         s = cat.sample(args.sample)
         for vid, v in s["volumes"].items():
             print(vid, v["long_id"], v["properties"].get("pixel_size_um"), "um")

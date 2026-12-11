@@ -8,20 +8,17 @@ import os
 import numpy as np
 
 from .transform import apply
-from .zarrio import http_get
+from .zarrio import join, read_bytes
 
 
 def load_tifxyz(url_or_path):
     import tifffile
 
     def rd(n):
-        p = f"{str(url_or_path).rstrip('/')}/{n}"
-        if p.startswith("http"):
-            b = http_get(p)
-            if b is None:
-                raise FileNotFoundError(p)
-            return b
-        return open(p, "rb").read()
+        b = read_bytes(join(str(url_or_path), n))
+        if b is None:
+            raise FileNotFoundError(join(str(url_or_path), n))
+        return b
     X, Y, Z = (tifffile.imread(io.BytesIO(rd(f"{c}.tif"))).astype(np.float64) for c in "xyz")
     return X, Y, Z, json.loads(rd("meta.json"))
 
